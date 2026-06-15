@@ -1,0 +1,10 @@
+{
+  "seed": 42,
+  "task_count": 8,
+  "perturbation_bound": 0.2,
+  "outer_population": 12,
+  "outer_generations": 5,
+  "inner_population": 20,
+  "inner_generations": 20,
+  "output_path": "outputs/tables/result.json"
+}
