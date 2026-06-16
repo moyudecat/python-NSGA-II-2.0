@@ -30,10 +30,10 @@ class Exp1SurrogateAccuracyTests(unittest.TestCase):
 
             with metrics_path.open(newline="", encoding="utf-8-sig") as handle:
                 metric_rows = list(csv.DictReader(handle))
-            self.assertEqual({row["objective"] for row in metric_rows}, {"makespan", "energy"})
+            self.assertEqual({row["target"] for row in metric_rows}, {"makespan", "energy"})
             self.assertEqual(set(metric_rows[0]), set(METRIC_FIELDS))
             for row in metric_rows:
-                for field in ("mae", "rmse", "r2", "wmape"):
+                for field in ("MAE", "RMSE", "R2", "WMAPE"):
                     float(row[field])
 
 

@@ -25,7 +25,7 @@ ERROR_FIELDS = [
     "surrogate_energy",
     "energy_absolute_error",
 ]
-METRIC_FIELDS = ["objective", "mae", "rmse", "r2", "wmape"]
+METRIC_FIELDS = ["target", "MAE", "RMSE", "R2", "WMAPE"]
 
 
 def calculate_metrics(actual: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
@@ -37,10 +37,10 @@ def calculate_metrics(actual: np.ndarray, predicted: np.ndarray) -> dict[str, fl
     denominator = float(np.abs(actual).sum())
     wmape = float(absolute_errors.sum()) / denominator if denominator > 0 else 0.0
     return {
-        "mae": float(absolute_errors.mean()),
-        "rmse": float(np.sqrt(squared_errors.mean())),
-        "r2": r2,
-        "wmape": wmape,
+        "MAE": float(absolute_errors.mean()),
+        "RMSE": float(np.sqrt(squared_errors.mean())),
+        "R2": r2,
+        "WMAPE": wmape,
     }
 
 
@@ -97,7 +97,7 @@ def run_exp1(
     for objective in ("makespan", "energy"):
         actual = np.array([row[f"physical_{objective}"] for row in rows], dtype=float)
         predicted = np.array([row[f"surrogate_{objective}"] for row in rows], dtype=float)
-        metrics.append({"objective": objective, **calculate_metrics(actual, predicted)})
+        metrics.append({"target": objective, **calculate_metrics(actual, predicted)})
 
     with metrics_output.open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=METRIC_FIELDS)
@@ -128,8 +128,8 @@ def main() -> None:
     print(f"Generated {args.samples} prediction samples")
     for row in metrics:
         print(
-            f"{row['objective']}: MAE={row['mae']:.6f}, RMSE={row['rmse']:.6f}, "
-            f"R2={row['r2']:.6f}, WMAPE={row['wmape']:.6f}"
+            f"{row['target']}: MAE={row['MAE']:.6f}, RMSE={row['RMSE']:.6f}, "
+            f"R2={row['R2']:.6f}, WMAPE={row['WMAPE']:.6f}"
         )
     print(f"Prediction errors: {args.errors_output}")
     print(f"Metric summary: {args.metrics_output}")
