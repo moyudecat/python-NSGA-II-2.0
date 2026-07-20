@@ -175,7 +175,7 @@ class SchedulingProblem:
             )
         elif decision == 1:
             location = "edge"
-            upload_time_s = (task.input_mb + task.service_size_mb) * 8.0 / self.EDGE_UPLINK_MBPS
+            upload_time_s = task.input_mb * 8.0 / self.EDGE_UPLINK_MBPS
             edge_compute_time_s = cycles / self.EDGE_CPU_GHZ
             download_time_s = task.output_mb * 8.0 / self.EDGE_DOWNLINK_MBPS
             energy_j = upload_time_s * self.TX_POWER_W + download_time_s * self.RX_POWER_W
@@ -206,6 +206,68 @@ class SchedulingProblem:
             "energy_j": energy_j,
             "qos_satisfied": total_delay_s <= task.qos_deadline_s,
         }
+
+    def evaluate_mec_solution(
+        self,
+        assignment: list[int],
+        xi: np.ndarray | None = None,
+    ) -> tuple[list[dict], dict[str, float | int]]:
+        """Evaluate a binary local/edge assignment for all MEC tasks."""
+        if len(assignment) != self.dimension:
+            raise ValueError("assignment must contain one decision per task")
+        if any(decision not in (0, 1) for decision in assignment):
+            raise ValueError("assignment decisions must be 0 or 1")
+
+        perturbation = np.zeros(self.dimension) if xi is None else self.clip_perturbation(xi)
+        if len(perturbation) != self.dimension:
+            raise ValueError("xi must contain one value per task")
+
+        rows = []
+        for task, decision in zip(self.tasks, assignment):
+            metrics = self.evaluate_mec_task(
+                task.task_id,
+                decision,
+                float(perturbation[task.task_id]),
+            )
+            violation_s = max(0.0, metrics["total_delay_s"] - task.qos_deadline_s)
+            rows.append(
+                {
+                    "task_id": task.task_id,
+                    "assignment": decision,
+                    "input_mb": task.input_mb,
+                    "output_mb": task.output_mb,
+                    "cpu_cycles_g": task.cpu_cycles_g,
+                    "qos_deadline_s": task.qos_deadline_s,
+                    "total_delay_s": metrics["total_delay_s"],
+                    "energy_j": metrics["energy_j"],
+                    "qos_satisfied": metrics["qos_satisfied"],
+                    "qos_violation_s": violation_s,
+                }
+            )
+
+        total_tasks = len(rows)
+        total_delay_s = sum(row["total_delay_s"] for row in rows)
+        total_energy_j = sum(row["energy_j"] for row in rows)
+        qos_satisfied_count = sum(1 for row in rows if row["qos_satisfied"])
+        qos_violation_count = total_tasks - qos_satisfied_count
+        total_qos_violation_s = sum(row["qos_violation_s"] for row in rows)
+        max_qos_violation_s = max(row["qos_violation_s"] for row in rows)
+        summary = {
+            "total_tasks": total_tasks,
+            "total_delay_s": total_delay_s,
+            "avg_delay_s": total_delay_s / total_tasks,
+            "total_energy_j": total_energy_j,
+            "avg_energy_j": total_energy_j / total_tasks,
+            "qos_satisfied_count": qos_satisfied_count,
+            "qos_violation_count": qos_violation_count,
+            "qos_satisfaction_rate": qos_satisfied_count / total_tasks,
+            "total_qos_violation_s": total_qos_violation_s,
+            "max_qos_violation_s": max_qos_violation_s,
+            "objective_delay": total_delay_s,
+            "objective_energy": total_energy_j,
+            "objective_penalty": total_qos_violation_s,
+        }
+        return rows, summary
 
     def as_dict(self) -> list[dict[str, float | int]]:
         return [asdict(task) for task in self.tasks]

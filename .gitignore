@@ -1,10 +1,51 @@
-.venv/
-.idea/
+﻿# Python
 __pycache__/
 *.py[cod]
+*.pyo
+*.pyd
 .pytest_cache/
-outputs/figures/*
-outputs/tables/*
-outputs/checkpoints/*
-outputs/logs/*
-!outputs/**/.gitkeep
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# IDE
+.idea/
+.vscode/settings.json
+.vscode/launch.json
+.agents/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Thesis private documents
+*.docx
+*.wps
+~$*
+
+# Logs and reports
+*.log
+
+# Temporary outputs
+outputs/tmp_*/
+outputs/audit_*/
+outputs/*preview*/
+outputs/*backup*/
+outputs/*old*/
+
+# Large intermediate files
+outputs/raw/
+outputs/intermediate/
+outputs/checkpoints/
+*.pt
+*.pth
+*.ckpt
+
+# Keep outputs ignored by default
+outputs/
+!outputs_final/
+!outputs_final/**
