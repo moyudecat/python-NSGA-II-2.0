@@ -96,6 +96,71 @@ def random_boundary_vectors(task_count: int, sample_count: int, rng: np.random.G
     return [rng.uniform(-bound, bound, task_count) for _ in range(sample_count)]
 
 
+def build_boundary_enhanced_sample_pool(
+    task_count: int,
+    sample_count: int,
+    rng: np.random.Generator,
+    bound: float,
+) -> list[dict]:
+    """Build paired ordinary/enhanced samples for boundary-enhanced perturbation sampling.
+
+    This is not a Latin Hypercube, cosine mapping, or Chebyshev mapping
+    implementation. Each ordinary sample has one paired enhanced version where a
+    single dimension is forced to +/- bound. A fixed order makes ratio sweeps
+    nested and comparable.
+    """
+    pool = []
+    for sample_id in range(sample_count):
+        ordinary = rng.uniform(-bound, bound, task_count)
+        enhanced_dimension = int(rng.integers(0, task_count))
+        enhanced_sign = 1 if rng.random() < 0.5 else -1
+        enhanced = ordinary.copy()
+        enhanced[enhanced_dimension] = enhanced_sign * bound
+        pool.append(
+            {
+                "sample_id": sample_id,
+                "enhanced_dimension": enhanced_dimension,
+                "enhanced_sign": enhanced_sign,
+                "ordinary_vector": ordinary,
+                "enhanced_vector": enhanced,
+            }
+        )
+    fixed_order = rng.permutation(sample_count)
+    for order, sample_index in enumerate(fixed_order):
+        pool[int(sample_index)]["fixed_order"] = int(order)
+    return sorted(pool, key=lambda item: item["fixed_order"])
+
+
+def boundary_enhanced_vectors_from_pool(
+    sample_pool: list[dict],
+    boundary_enhanced_ratio: float = 1.0,
+) -> list[np.ndarray]:
+    if not 0.0 <= boundary_enhanced_ratio <= 1.0:
+        raise ValueError("boundary_enhanced_ratio must be in [0, 1]")
+    sample_count = len(sample_pool)
+    enhanced_count = int(round(boundary_enhanced_ratio * sample_count))
+    if not np.isclose(enhanced_count / max(sample_count, 1), boundary_enhanced_ratio):
+        raise ValueError(
+            "boundary_enhanced_ratio must map to an integer sample count for the current boundary_samples"
+        )
+    vectors = []
+    for order, item in enumerate(sorted(sample_pool, key=lambda row: row["fixed_order"])):
+        key = "enhanced_vector" if order < enhanced_count else "ordinary_vector"
+        vectors.append(np.array(item[key], dtype=float))
+    return vectors
+
+
+def boundary_enhanced_vectors(
+    task_count: int,
+    sample_count: int,
+    rng: np.random.Generator,
+    bound: float,
+    boundary_enhanced_ratio: float = 1.0,
+) -> list[np.ndarray]:
+    sample_pool = build_boundary_enhanced_sample_pool(task_count, sample_count, rng, bound)
+    return boundary_enhanced_vectors_from_pool(sample_pool, boundary_enhanced_ratio)
+
+
 def robust_report_population(
     problem: SchedulingProblem,
     population: list[Individual],
@@ -299,21 +364,27 @@ def run_exp6_ablation(
     generations: int = 30,
     task_count: int = 20,
     boundary_samples: int = 8,
+    boundary_enhanced_ratio: float = 1.0,
     raw_path: str | Path = "outputs/tables/exp6_ablation_raw.csv",
     summary_path: str | Path = "outputs/tables/exp6_ablation_summary.csv",
     figure_dir: str | Path = "outputs/figures",
 ) -> list[dict]:
     seeds = SEEDS if seeds is None else seeds
     problem = SchedulingProblem.random(task_count, np.random.default_rng(42))
+    belhs_sample_pool = build_boundary_enhanced_sample_pool(
+        task_count,
+        boundary_samples,
+        np.random.default_rng(2042),
+        problem.perturbation_bound,
+    )
     belhs_context = {
         "lambda_T": 1.0,
         "lambda_E": 1.0,
-        "boundary_xi": boundary_vectors(
-            task_count,
-            boundary_samples,
-            np.random.default_rng(2042),
-            problem.perturbation_bound,
+        "boundary_xi": boundary_enhanced_vectors_from_pool(
+            belhs_sample_pool,
+            boundary_enhanced_ratio,
         ),
+        "boundary_enhanced_ratio": boundary_enhanced_ratio,
     }
     random_context = {
         "lambda_T": 1.0,
@@ -387,6 +458,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--generations", type=int, default=30)
     parser.add_argument("--tasks", type=int, default=20)
     parser.add_argument("--boundary-samples", type=int, default=8)
+    parser.add_argument("--boundary-enhanced-ratio", type=float, default=1.0)
     parser.add_argument("--raw-output", default="outputs/tables/exp6_ablation_raw.csv")
     parser.add_argument("--summary-output", default="outputs/tables/exp6_ablation_summary.csv")
     parser.add_argument("--figure-dir", default="outputs/figures")
@@ -400,6 +472,7 @@ def main() -> None:
         generations=args.generations,
         task_count=args.tasks,
         boundary_samples=args.boundary_samples,
+        boundary_enhanced_ratio=args.boundary_enhanced_ratio,
         raw_path=args.raw_output,
         summary_path=args.summary_output,
         figure_dir=args.figure_dir,
