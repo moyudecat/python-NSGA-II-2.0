@@ -29,10 +29,10 @@ TABLE_FIELDS = [
 ]
 CONCLUSIONS = {
     "SA-BLEA": "best IGD and balanced performance",
-    "w/o Surrogate": "worse IGD, limited runtime change in Lite setting",
-    "w/o Adaptive Gin": "degraded HV/IGD",
+    "w/o Surrogate": "worse IGD, limited runtime change in current setting",
+    "w/o Adaptive Inner-GA": "degraded HV/IGD",
     "w/o Robust QoS": "worse IGD",
-    "w/o BELHS": "higher runtime and worse IGD despite high HV",
+    "w/o LHS Stratification": "tests the contribution of LHS stratified sampling",
 }
 
 

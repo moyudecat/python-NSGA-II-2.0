@@ -30,7 +30,7 @@ class Exp6PaperOutputsTests(unittest.TestCase):
                 "dnn_evaluations_mean",
                 "dnn_evaluations_std",
             ]
-            variants = ["SA-BLEA", "w/o Surrogate", "w/o Adaptive Gin", "w/o Robust QoS", "w/o BELHS"]
+            variants = ["SA-BLEA", "w/o Surrogate", "w/o Adaptive Inner-GA", "w/o Robust QoS", "w/o LHS Stratification"]
             with summary_path.open("w", newline="", encoding="utf-8-sig") as handle:
                 writer = csv.DictWriter(handle, fieldnames=fields)
                 writer.writeheader()

@@ -9,6 +9,8 @@ The module separates three mechanisms:
   boundary-enhancement map described in Chapter 4.
 * ``soft_belhs``: ordinary LHS followed by a convex combination between the
   original coordinate and the cosine boundary-enhanced coordinate.
+* ``iid_uniform_random``: independent uniform random sampling without LHS
+  stratification, used only for the w/o LHS Stratification ablation.
 """
 
 from __future__ import annotations
@@ -19,7 +21,11 @@ from typing import Any, Literal, Sequence
 
 import numpy as np
 
-SamplingMethod = Literal["ordinary_lhs", "legacy_boundary_enhanced", "paper_aligned_belhs", "soft_belhs"]
+SamplingMethod = Literal["ordinary_lhs", "legacy_boundary_enhanced", "paper_aligned_belhs", "soft_belhs", "iid_uniform_random"]
+FORMAL_SAMPLING_METHOD = "ordinary_lhs"
+FORMAL_BELHS_STRENGTH = 0.0
+FORMAL_BOUNDARY_ENHANCEMENT_ENABLED = False
+EXPERIMENTAL_OR_LEGACY_METHODS = {"legacy_boundary_enhanced", "paper_aligned_belhs", "soft_belhs"}
 
 
 def _bounds(lower_bound: float | Sequence[float], upper_bound: float | Sequence[float], dimension: int) -> tuple[np.ndarray, np.ndarray]:
@@ -117,6 +123,20 @@ def legacy_boundary_enhanced_samples(
     return samples
 
 
+def iid_uniform_random_samples(
+    sample_count: int,
+    dimension: int,
+    lower_bound: float | Sequence[float],
+    upper_bound: float | Sequence[float],
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Independent uniform random perturbations without LHS stratification."""
+
+    _validate(sample_count, dimension)
+    lower, upper = _bounds(lower_bound, upper_bound, dimension)
+    return rng.uniform(lower, upper, size=(sample_count, dimension))
+
+
 def generate_perturbation_samples(
     method: SamplingMethod | str,
     sample_count: int,
@@ -140,7 +160,33 @@ def generate_perturbation_samples(
         return map_unit_to_bounds(soft_belhs_unit_from_lhs(lhs_unit, belhs_strength), lower_bound, upper_bound)
     if method == "legacy_boundary_enhanced":
         return legacy_boundary_enhanced_samples(sample_count, dimension, lower_bound, upper_bound, rng)
+    if method == "iid_uniform_random":
+        return iid_uniform_random_samples(sample_count, dimension, lower_bound, upper_bound, rng)
     raise ValueError(f"unknown sampling method: {method}")
+
+
+def generate_formal_ordinary_lhs_samples(
+    sample_count: int,
+    dimension: int,
+    lower_bound: float | Sequence[float],
+    upper_bound: float | Sequence[float],
+    seed: int,
+) -> np.ndarray:
+    """Formal SA-BLEA perturbation sampling entry point.
+
+    This intentionally calls ordinary LHS directly; it does not apply cosine
+    mapping, legacy boundary forcing, or any soft BELHS interpolation.
+    """
+
+    return generate_perturbation_samples(
+        FORMAL_SAMPLING_METHOD,
+        sample_count,
+        dimension,
+        lower_bound,
+        upper_bound,
+        seed,
+        belhs_strength=FORMAL_BELHS_STRENGTH,
+    )
 
 
 def sample_hash(samples: np.ndarray) -> str:

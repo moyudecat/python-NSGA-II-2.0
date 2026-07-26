@@ -17,6 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from experiments.belhs_sampling import generate_formal_ordinary_lhs_samples, generate_perturbation_samples
 from experiments.exp12_hv_igd_convergence import (
     Individual,
     approximate_hv,
@@ -41,7 +42,7 @@ from experiments.exp12_hv_igd_convergence import (
 from src.problem import SchedulingProblem
 
 
-VARIANTS = ["SA-BLEA", "w/o Surrogate", "w/o Adaptive Gin", "w/o Robust QoS", "w/o BELHS"]
+VARIANTS = ["SA-BLEA", "w/o Surrogate", "w/o Adaptive Inner-GA", "w/o Robust QoS", "w/o LHS Stratification"]
 SEEDS = [0, 1, 2, 3, 4]
 RAW_FIELDS = [
     "variant",
@@ -86,14 +87,28 @@ class VariantConfig:
 VARIANT_CONFIGS = {
     "SA-BLEA": VariantConfig(),
     "w/o Surrogate": VariantConfig(use_surrogate=False),
-    "w/o Adaptive Gin": VariantConfig(use_adaptive_gin=False),
+    "w/o Adaptive Inner-GA": VariantConfig(use_adaptive_gin=False),
     "w/o Robust QoS": VariantConfig(use_robust_qos=False),
-    "w/o BELHS": VariantConfig(use_belhs=False),
+    "w/o LHS Stratification": VariantConfig(use_belhs=False),
 }
 
 
 def random_boundary_vectors(task_count: int, sample_count: int, rng: np.random.Generator, bound: float) -> list[np.ndarray]:
     return [rng.uniform(-bound, bound, task_count) for _ in range(sample_count)]
+
+
+def ordinary_lhs_boundary_vectors(task_count: int, sample_count: int, seed: int, bound: float) -> list[np.ndarray]:
+    return [
+        np.asarray(row, dtype=float)
+        for row in generate_formal_ordinary_lhs_samples(sample_count, task_count, -bound, bound, seed)
+    ]
+
+
+def iid_uniform_boundary_vectors(task_count: int, sample_count: int, seed: int, bound: float) -> list[np.ndarray]:
+    return [
+        np.asarray(row, dtype=float)
+        for row in generate_perturbation_samples("iid_uniform_random", sample_count, task_count, -bound, bound, seed)
+    ]
 
 
 def build_boundary_enhanced_sample_pool(
@@ -371,30 +386,29 @@ def run_exp6_ablation(
 ) -> list[dict]:
     seeds = SEEDS if seeds is None else seeds
     problem = SchedulingProblem.random(task_count, np.random.default_rng(42))
-    belhs_sample_pool = build_boundary_enhanced_sample_pool(
-        task_count,
-        boundary_samples,
-        np.random.default_rng(2042),
-        problem.perturbation_bound,
-    )
-    belhs_context = {
+    formal_lhs_context = {
         "lambda_T": 1.0,
         "lambda_E": 1.0,
-        "boundary_xi": boundary_enhanced_vectors_from_pool(
-            belhs_sample_pool,
-            boundary_enhanced_ratio,
-        ),
-        "boundary_enhanced_ratio": boundary_enhanced_ratio,
-    }
-    random_context = {
-        "lambda_T": 1.0,
-        "lambda_E": 1.0,
-        "boundary_xi": random_boundary_vectors(
+        "boundary_xi": ordinary_lhs_boundary_vectors(
             task_count,
             boundary_samples,
-            np.random.default_rng(2043),
+            2042,
             problem.perturbation_bound,
         ),
+        "sampling_method": "ordinary_lhs",
+        "belhs_strength": 0.0,
+        "formal_boundary_enhancement_enabled": False,
+    }
+    iid_context = {
+        "lambda_T": 1.0,
+        "lambda_E": 1.0,
+        "boundary_xi": iid_uniform_boundary_vectors(
+            task_count,
+            boundary_samples,
+            2042,
+            problem.perturbation_bound,
+        ),
+        "sampling_method": "iid_uniform_random",
     }
     exp11_elites = load_exp11_elites(task_count)
     all_fronts: dict[tuple[str, int, int], list[tuple[float, float, float]]] = {}
@@ -402,7 +416,7 @@ def run_exp6_ablation(
     final_points = []
 
     for variant_index, variant in enumerate(VARIANTS):
-        robust_context = random_context if variant == "w/o BELHS" else belhs_context
+        robust_context = iid_context if variant == "w/o LHS Stratification" else formal_lhs_context
         for seed in seeds:
             fronts, diagnostics = run_variant(
                 variant,

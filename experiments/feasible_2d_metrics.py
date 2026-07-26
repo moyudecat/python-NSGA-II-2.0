@@ -135,7 +135,11 @@ def nondominated_2d_min(points: Sequence[Sequence[float]] | np.ndarray) -> np.nd
 
 
 def _normalize_points(points: np.ndarray, low: np.ndarray, high: np.ndarray) -> np.ndarray:
-    span = np.maximum(high - low, EPSILON)
+    # Degenerate fronts can occur in smoke/protocol checks with a single
+    # feasible decision.  Give the shared reference rectangle a tiny positive
+    # width so exact HV remains well-defined without moving any observed point.
+    min_span = np.maximum(np.abs(high) * 1e-9, 1e-9)
+    span = np.maximum(high - low, min_span)
     return (points - low) / span
 
 
@@ -221,7 +225,10 @@ def build_shared_feasible_2d_context(
     all_points = np.vstack(non_empty)
     low = np.min(all_points, axis=0)
     high = np.max(all_points, axis=0)
-    span = np.maximum(high - low, EPSILON)
+    # Single-point or axis-degenerate fronts still need a strictly positive
+    # shared rectangle for normalized HV/IGD audits.
+    min_span = np.maximum(np.abs(high) * 1e-9, 1e-9)
+    span = np.maximum(high - low, min_span)
     reference_point = high + reference_margin * span
     reference_front = nondominated_2d_min(all_points)
     return Feasible2DContext(

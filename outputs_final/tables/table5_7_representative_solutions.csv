@@ -1,0 +1,4 @@
+﻿方案类型,总时延/s,总能耗/J,QoS满足率,QoS违反度,本地比例,边缘比例,适用场景
+best-delay,14.4123,27.4085,1.0000,0.0000,0.750,0.250,latency-sensitive services
+best-energy,17.2656,20.1549,1.0000,0.0000,0.625,0.375,energy-sensitive terminals
+balanced,15.6339,22.1428,1.0000,0.0000,0.625,0.375,balanced engineering deployment
